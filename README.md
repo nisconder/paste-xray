@@ -136,6 +136,8 @@ pwsh -File scripts/build-extension.ps1 -Version 1.0.0-beta.2
 
 扩展包只包含浏览器运行文件。Diff X-Ray CLI 请通过仓库源码或 Release 的源码包使用；它需要 `bin/diff-xray.cjs` 和同级仓库中的 `core.js`。
 
+2026-12-01 在 Windows x64 上使用 Node.js 24.22.3 复核了 `1.0.0-beta.2`（提交 `6cfd578`），54 项测试全部通过。本地扩展 ZIP 的 SHA-256 为 `9a74212839943d5644abf3c8ef91f85bb7f72f22a51252e1118bab4732cae342`，与随包校验文件一致。按文件比对后，包内 14 个文件均与该版本工作树中对应的文件一致。
+
 ## 反馈
 
 如果你发现漏检、误报或浏览器兼容问题，请[提交 Issue](https://github.com/nisconder/paste-xray/issues)。
