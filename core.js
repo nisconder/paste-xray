@@ -252,7 +252,8 @@ function tokenize(text) {
 
     const finding = classify(value, stringIndex);
     tokens.push({ value, finding, index: stringIndex });
-    stringIndex += [...value].length;
+    // CRLF is one token but two code points. Surrogate pairs still count as one.
+    stringIndex += value === "\r\n" ? 2 : 1;
   }
 
   annotateHomoglyphs(tokens);
@@ -260,25 +261,25 @@ function tokenize(text) {
 }
 
 function buildFindings(tokens) {
-  return tokens.filter((token) => token.finding).map((token) => token.finding);
+  const findings = [];
+  for (const token of tokens) {
+    if (token.finding) findings.push(token.finding);
+  }
+  return findings;
 }
 
 function assessFindings(findings, { atDocumentStart = true } = {}) {
   const runPreviews = new Map();
-  const lineFindings = findings.filter((finding) => finding.type === "line");
-  const regularLines = lineFindings.filter((finding) => ["LF", "CRLF", "CR"].includes(finding.short));
-  const regularCounts = new Map();
-
-  regularLines.forEach((finding) => {
-    regularCounts.set(finding.short, (regularCounts.get(finding.short) || 0) + 1);
-  });
-
   const commonOrder = ["LF", "CRLF", "CR"];
-  const baseline = [...regularCounts.entries()].sort((a, b) => {
-    const countDifference = b[1] - a[1];
-    return countDifference || commonOrder.indexOf(a[0]) - commonOrder.indexOf(b[0]);
-  })[0]?.[0];
-
+  const regularCounts = new Map();
+  for (const { type, short } of findings) {
+    if (type === "line" && commonOrder.includes(short)) {
+      regularCounts.set(short, (regularCounts.get(short) || 0) + 1);
+    }
+  }
+  // Preserve LF, CRLF, CR precedence on ties regardless of encounter order.
+  const baseline = commonOrder.reduce((best, key) =>
+    (regularCounts.get(key) || 0) > (regularCounts.get(best) || 0) ? key : best);
   const mixedRegularLines = regularCounts.size > 1;
   return findings.map((finding) => {
     let severity = "notice";
@@ -288,7 +289,7 @@ function assessFindings(findings, { atDocumentStart = true } = {}) {
     let recovery = "可判断";
 
     if (finding.type === "line") {
-      if (!["LF", "CRLF", "CR"].includes(finding.short)) {
+      if (!commonOrder.includes(finding.short)) {
         severity = "notice";
         explanation = "较少见的 Unicode 换行方式";
         origin = "可能来自特定语言环境、文档格式或转换工具";
