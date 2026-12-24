@@ -100,6 +100,15 @@ function evaluate(context, expression) {
   return JSON.parse(vm.runInContext(`JSON.stringify(${expression})`, context));
 }
 
+test("newline ties prefer LF and keep code-point positions through emoji and CRLF", () => {
+  const { context } = createContext();
+  const findings = evaluate(context, 'analyzeText("😀\\r\\nB\\u2028\\n\\u200B").findings');
+  assert.deepEqual(findings.map(({ index, severity }) => [index, severity]), [
+    [1, "notice"], [4, "notice"], [5, "structure"], [6, "notice"],
+  ]);
+  assert.match(findings[0].explanation, / LF /);
+});
+
 test("classifies zero-width, NBSP, bidi, punctuation, and CRLF", () => {
   const { context } = createContext();
   const findings = evaluate(
